@@ -359,7 +359,7 @@ const NS = 'bandarsync_v1_', $ = (s, r = document) => r.querySelector(s), $$ = (
 const DEF = {
   theme: 'light', lang: 'fa', tab: 'live', terminal: 'BIK', name: '', plate: { a: '12', l: 'ع', b: '345', c: '67' }, trailer: 'flatbed', cargo: 'grain', dest: 'tehran', win: 7,
   caps: { session: true, credit: true, sub: true, rmto: true }, lock: true, drift: -1400, synced: false, offset: -1400, rtt: 0, rps: 2, preset: 'peak',
-  adapter: { ver: '2.4', changed: false }, log: [], notes: [], hist: [], patches: [], chan: 'bale', practice: []
+  adapter: { ver: '2.4', changed: false }, log: [], notes: [], hist: [], patches: [], chan: 'bale', practice: [], kicked: false
 };
 const S = structuredClone(DEF);
 for (const k in DEF) try {
@@ -399,6 +399,7 @@ const WHY = {
   ok: ['Turn reserved, stopped automatically', 'نوبت ثبت شد و کار خودکار متوقف شد'], busy: ['Server overloaded, retry scheduled', 'سرور شلوغ است، تلاش بعدی زمان‌بندی شد'],
   rate: ['Too many requests, waiting as told by the server', 'تعداد درخواست زیاد بود، به‌اندازهٔ اعلام سرور صبر می‌کند'], full: ['Turns are full, clean stop', 'ظرفیت پر شده، توقف کامل'],
   dup: ['Duplicate blocked', 'نوبت تکراری رد شد'], early: ['Too early, window not open yet', 'زود زده شد، هنوز باز نشده بود'],
+  SESSION_REPLACED: ['Signed in on another phone, this session was closed', 'از گوشی دیگری وارد حساب شدند و این نشست بسته شد'],
   SESSION_EXPIRED: ['Session expired, sign in again', 'نشست تمام شده، باید دوباره وارد شد'], TURN_CREDIT_LOW: ['Virtual-turn credit is too low', 'اعتبار نوبت مجازی کافی نیست'],
   SUBSCRIPTION_INACTIVE: ['Monthly subscription is not active', 'آبونمان ماهانه فعال نیست'], INVALID_FLEET_PROFILE: ['Plate or trailer type is missing', 'پلاک یا نوع بارگیر ناقص است'],
   RATE_LIMITED: ['Rate limit hit, wait 2 seconds', 'از حد مجاز گذشت، ۲ ثانیه صبر'], PEAK_CONGESTION: ['Overloaded, retry gaps grow each time', 'سرور شلوغ است، فاصلهٔ تلاش‌ها هر بار بیشتر می‌شود'],
@@ -492,7 +493,7 @@ function assist() {
   return `<section class="pan"><h2>${L('Usable right now, beside CAPP', 'همین حالا کنار کپ به کار می‌آید')}</h2>
   <p class="mut">${L('This part is real. It counts down to the next window with sound, so you tap in CAPP yourself on the right second. It does not connect to CAPP.', 'این بخش واقعی است. تا نوبت بعدی با صدا می‌شمارد تا خودتان درست سر ثانیه در کپ بزنید. به کپ وصل نمی‌شود.')}</p>
   <div class="act"><button class="btn ${audio ? '' : 'pri'}" data-a="arm">${I('bell')}${audio ? L('Alarm is on, test the sound', 'هشدار روشن است، امتحان صدا') : L('Turn on the alarm', 'روشن کردن هشدار')}</button></div>
-  <p class="sm mut">${L('Beeps at one minute, 30 seconds and the last 5 seconds. Keep this page open, ideally on a second phone, with automatic time turned on.', 'یک دقیقه مانده، ۳۰ ثانیه مانده و در ۵ ثانیهٔ آخر بوق می‌زند. صفحه باید باز بماند، بهتر است روی گوشی دوم و با ساعت خودکار.')}</p>
+  <p class="sm mut">${L('Beeps at one minute, 30 seconds and the last 5 seconds. Keep this page open, ideally on a second phone, with automatic time turned on. The second phone does not need to sign in to CAPP.', 'یک دقیقه مانده، ۳۰ ثانیه مانده و در ۵ ثانیهٔ آخر بوق می‌زند. صفحه باید باز بماند، بهتر است روی گوشی دوم و با ساعت خودکار. گوشی دوم لازم نیست وارد کپ شود.')}</p>
   <h3>${L('Practise your tap', 'تمرین دست')}</h3><button class="tap${prac ? ' live' : ''}" id="tap">${prac ? L('Tap on the long beep', 'با بوق بلند بزن') : L('Start practice', 'شروع تمرین')}</button><p id="pr" aria-live="polite"><b>${pracText()}</b></p></section>`;
 }
 
@@ -577,7 +578,7 @@ const CHECK = {
 const FIX = { session: ['Sign in again', 'ورود دوباره'], credit: ['Top up', 'شارژ اعتبار'], sub: ['Renew', 'تمدید'], rmto: ['Mark as active', 'فعال شد'], clock: ['Sync', 'هماهنگ کن'], profile: ['Complete profile', 'تکمیل مشخصات'], rate: ['Set to 2', 'بگذار روی ۲'] };
 function gate() {
   return `<ul class="gate">${checks().map(c => { const [t, d] = CHECK[c.id](), w = !c.ok && !c.hard;
-    return `<li data-c="${c.id}" data-ok="${c.ok ? 1 : 0}"><span class="dot ${c.ok ? '' : w ? 'w' : 'x'}">${I(c.ok ? 'ok' : w ? 'warn' : 'x')}</span><div><b>${t}</b><small>${c.adapter ? L('The app changed, the connector must be updated', 'برنامه عوض شده و رابط باید به‌روز شود') : w && c.id === 'clock' ? L('Not synced yet, the test does it by itself', 'هنوز هماهنگ نشده، آزمایش خودش انجام می‌دهد') : w ? L('Rate is above 2, a 429 is likely', 'سرعت بیشتر از ۲ است و احتمال خطای ۴۲۹ دارد') : d}</small></div>${c.ok ? `<span class="sr">${L('ready', 'آماده')}</span>` : `<button class="btn" data-a="${c.adapter ? 'tab:adapter' : 'fix:' + c.id}">${c.adapter ? L('See update', 'دیدن آپدیت') : L(...FIX[c.id])}</button>`}</li>`; }).join('')}</ul>`;
+    return `<li data-c="${c.id}" data-ok="${c.ok ? 1 : 0}"><span class="dot ${c.ok ? '' : w ? 'w' : 'x'}">${I(c.ok ? 'ok' : w ? 'warn' : 'x')}</span><div><b>${t}</b><small>${c.id === 'session' && !c.ok && S.kicked ? why('SESSION_REPLACED') : c.adapter ? L('The app changed, the connector must be updated', 'برنامه عوض شده و رابط باید به‌روز شود') : w && c.id === 'clock' ? L('Not synced yet, the test does it by itself', 'هنوز هماهنگ نشده، آزمایش خودش انجام می‌دهد') : w ? L('Rate is above 2, a 429 is likely', 'سرعت بیشتر از ۲ است و احتمال خطای ۴۲۹ دارد') : d}</small></div>${c.ok ? `<span class="sr">${L('ready', 'آماده')}</span>` : `<button class="btn" data-a="${c.adapter ? 'tab:adapter' : 'fix:' + c.id}">${c.adapter ? L('See update', 'دیدن آپدیت') : L(...FIX[c.id])}</button>`}</li>`; }).join('')}</ul>`;
 }
 const FILT = { all: ['All', 'همه'], ok: ['Confirmed', 'ثبت‌شده'], retry: ['Retried', 'تلاش دوباره'], rate: ['Rate limited', 'محدودشده'], err: ['Error', 'خطا'] };
 const inFilt = r => filter === 'all' || (filter === 'ok' && r.http === 201) || (filter === 'retry' && r.http === 503) || (filter === 'rate' && r.http === 429) || (filter === 'err' && ![201, 503, 429].includes(r.http));
@@ -599,7 +600,8 @@ function ready() {
       ${tg('credit', S.caps.credit, L('Virtual-turn credit', 'اعتبار نوبت مجازی'), L('Off means error 402', 'خاموش یعنی خطای ۴۰۲'))}
       ${tg('sub', S.caps.sub, L('Monthly subscription', 'آبونمان ماهانه'), L('Off means error 402', 'خاموش یعنی خطای ۴۰۲'))}
       ${tg('rmto', S.caps.rmto, L('Active driver and truck', 'راننده و ناوگان فعال'), L('Road Maintenance Organization', 'سازمان راهداری'))}
-      ${tg('lock', S.lock, L('Single-turn lock', 'قفل نوبت تکی'), L('Stops after the first confirmed turn', 'بعد از اولین نوبت ثبت‌شده متوقف می‌شود'))}</div></section>
+      ${tg('lock', S.lock, L('Single-turn lock', 'قفل نوبت تکی'), L('Stops after the first confirmed turn', 'بعد از اولین نوبت ثبت‌شده متوقف می‌شود'))}</div>
+      <h3>${L('Only one session at a time', 'هم‌زمان فقط یک نشست')}</h3><p class="mut sm">${L('CAPP stays signed in on one phone only. If someone signs in on a second phone, the first one is signed out. Here that is caught before the window.', 'حساب کپ فقط روی یک گوشی باز می‌ماند. اگر با گوشی دوم وارد شوند، گوشی اول بیرون می‌افتد. اینجا قبل از نوبت معلوم می‌شود.')}</p><div class="act"><button class="btn" data-a="kick" ${S.caps.session ? '' : 'disabled'}>${L('Simulate sign-in on a second phone', 'آزمایش ورود با گوشی دوم')}</button></div></section>
   </div>
   <section class="pan" id="profile"><h2>${L('Driver and load', 'راننده و بار')}</h2><p class="sm mut">${L('Saved only in this browser. For the test, sample details are enough.', 'فقط در همین مرورگر ذخیره می‌شود. برای آزمایش، مشخصات نمونه کافی است.')}</p>
     <div class="two"><div class="grid2">
@@ -660,7 +662,7 @@ function plan() {
     [L('Days 5 to 10', 'روز ۵ تا ۱۰'), L('Build', 'ساخت'), L('Android helper with the exact clock, readiness checks, alarms and reports. The automatic engine is completed on the test server.', 'دستیار اندروید با ساعت دقیق، بررسی آمادگی، هشدار و گزارش. موتور خودکار روی سرور آزمایشی کامل می‌شود.')],
     [L('Days 11 to 14', 'روز ۱۱ تا ۱۴'), L('Test and delivery', 'آزمایش و تحویل'), L('Trial runs at the three windows, training, then one month of update support.', 'اجرای آزمایشی در سه ساعت نوبت، آموزش و بعد یک ماه پشتیبانی آپدیت.')]];
   return `<div><h1>${L('What you get, and what nobody can promise', 'چه تحویل می‌گیرید و چه چیزی را کسی نمی‌تواند قول بدهد')}</h1></div>
-  <section class="pan"><h2>${L('Three ways, side by side', 'سه راه، کنار هم')}</h2><p class="mut">${L('CAPP is used as a phone app and has no web edition for drivers, so the plan is for Android.', 'کپ برنامهٔ گوشی است و نسخهٔ وب برای راننده ندارد، پس کار برای اندروید برنامه‌ریزی شده است.')}</p>
+  <section class="pan"><h2>${L('Three ways, side by side', 'سه راه، کنار هم')}</h2><p class="mut">${L('CAPP is used as a phone app and has no web edition for drivers, so the plan is for Android. It also allows one session at a time, so everything is planned around the same signed-in phone, with no second login.', 'کپ برنامهٔ گوشی است و نسخهٔ وب برای راننده ندارد، پس کار برای اندروید برنامه‌ریزی شده است. هم‌زمان فقط یک نشست هم قبول می‌کند، پس همه‌چیز با همان گوشی واردشده و بدون ورود دوم طراحی می‌شود.')}</p>
     <table class="tbl"><thead><tr>${H.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td data-l="${H[i]}">${i ? c : `<b>${c}</b>`}</td>`).join('')}</tr>`).join('')}</tbody></table>
     <p class="note warn"><b>${L('Why permission comes first.', 'چرا اول مجوز؟')}</b> ${L('Clause 7.2 of the CAPP terms forbids decompiling the app or accessing its services, and says the company will complain to the cyber police about the driver and anyone who helped. So the direct connection is built only after written approval.', 'بند ۷٫۲ قوانین کپ باز کردن کد برنامه یا دسترسی به سرویس‌هایش را ممنوع کرده و گفته از راننده و همراهانش به پلیس فتا شکایت می‌شود. برای همین اتصال مستقیم فقط بعد از تأیید کتبی ساخته می‌شود.')} <a href="https://capp.ir/Terms" target="_blank" rel="noopener noreferrer">${L('Read the terms', 'متن قوانین')}</a></p></section>
   <div class="two wide"><section class="pan"><h2>${L('Fourteen days', 'چهارده روز کار')}</h2><ol class="road">${road.map(r => `<li><b class="d">${r[0]}</b><div><h3>${r[1]}</h3><p class="mut">${r[2]}</p></div></li>`).join('')}</ol></section>
@@ -797,7 +799,8 @@ const ACT = {
   win: k => { if (R && !R.done) return; S.win = +k; R = null; save('win'); render(); }, preset: k => { if (R && !R.done) return; S.preset = k; R = null; save('preset'); render(); }, chan: k => { S.chan = k; save('chan'); render(); },
   run: k => startRun(+k), sync: () => { doSync(); render(); }, five: () => { if (R && !R.done) return; S.rps = 5; S.preset = 'strict'; save('rps', 'preset'); startRun(3); },
   arm: async () => { audio ??= new (window.AudioContext || window.webkitAudioContext)(); await audio.resume(); beep(); wantLock = true; lockScreen(); render(); toast(L('Alarm is on. Keep this page open.', 'هشدار روشن شد. این صفحه را باز نگه دارید.')); },
-  fix: k => { if (k in S.caps) { S.caps[k] = true; save('caps'); } else if (k === 'clock') doSync(); else if (k === 'rate') { S.rps = 2; save('rps'); } else { $('#profile').scrollIntoView(); $('[data-p="a"]').focus({ preventScroll: true }); return; } render(); },
+  kick: () => { S.caps.session = false; S.kicked = true; save('caps', 'kicked'); addHist('CAP', 401, 'SESSION_REPLACED'); render(); toast(why('SESSION_REPLACED')); },
+  fix: k => { if (k in S.caps) { S.caps[k] = true; if (k === 'session') S.kicked = false; save('caps', 'kicked'); } else if (k === 'clock') doSync(); else if (k === 'rate') { S.rps = 2; save('rps'); } else { $('#profile').scrollIntoView(); $('[data-p="a"]').focus({ preventScroll: true }); return; } render(); },
   filt: k => { filter = k; render(); }, clearlog: () => { S.log = []; save('log'); render(); }, clearhist: () => { S.hist = []; save('hist'); render(); },
   csv: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([E.csv([['#', 'Server time', 'Drift (ms)', 'HTTP', 'Latency (ms)', 'Idempotency key', L('Reason', 'دلیل')], ...rowsNow().map((r, i) => [i + 1, r.time, r.drift, r.http, r.lat, r.key, why(r.why)])])], { type: 'text/csv;charset=utf-8' })); a.download = 'bandarsync-log.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); },
   break: () => { S.adapter = { ver: '2.4', changed: true }; save('adapter'); addHist('ADP', 422, L('Contract mismatch: load_code', 'ناهماهنگی قرارداد: load_code')); render(); },
@@ -829,7 +832,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'drift') { save('drift', 'synced', 'offset'); render(); } else if (t.id === 'rps') { save('rps'); render(); }
-  else if (t.dataset.t) { if (t.dataset.t === 'lock') { S.lock = t.checked; save('lock'); } else { S.caps[t.dataset.t] = t.checked; save('caps'); } render(); }
+  else if (t.dataset.t) { if (t.dataset.t === 'lock') { S.lock = t.checked; save('lock'); } else { S.caps[t.dataset.t] = t.checked; if (t.dataset.t === 'session') S.kicked = false; save('caps', 'kicked'); } render(); }
   else if (['terminal', 'trailer', 'cargo', 'dest'].includes(t.id)) { S[t.id] = t.value; save(t.id); render(); }
   else if (t.id === 'win') { S.win = +t.value; if (R?.done) R = null; save('win'); render(); }
   else if (t.dataset.p || t.id === 'name') setTimeout(render, 0);
